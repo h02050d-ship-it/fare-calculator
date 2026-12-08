@@ -95,6 +95,10 @@ h1 { text-align: center; margin-bottom: 20px; font-size: 1.4em; }
 .nrow-btn.nrestore { color:#2e7d32; border-color:#b7e4c7; }
 .nrow-btn.nrestore:hover { background:#eafaf1; }
 .naito-gate-input { width:100%; padding:10px 12px; border:1px solid #ccc; border-radius:6px; font-size:1em; margin-bottom:8px; }
+/* ===== 原価の内訳（実費・掛け率・段ボール代）は社内の人だけに表示 =====
+   社内の人＝送料ツールの社内ログイン済み、または一度 ?staff=1 で開いた端末。
+   それ以外（お客様が直接開いた場合など）は送料の金額だけを表示する。計算結果は変わらない。 */
+body:not(.staff) .cost-detail { display:none !important; }
 /* ===== embedモード（order-desk等にiframe埋め込み・結果だけ表示）===== */
 body.embed .tabbar { display:none !important; }
 body.embed { margin:0; padding:6px; background:transparent; }
@@ -112,13 +116,24 @@ body.embed #office-result:empty, body.embed #seino-result:empty { display:none; 
 <script src="https://h02050d-ship-it.github.io/tool-portal/yobo.js" defer></script>
 </head>
 <body>
+<script>
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get('staff')==='1') localStorage.setItem('fare_staff','1');
+    if(q.get('staff')==='0') localStorage.removeItem('fare_staff');
+    var staff=localStorage.getItem('fare_staff')==='1'||!!localStorage.getItem('hayazai_sso_cred');
+    if(staff) document.body.classList.add('staff');
+  }catch(e){}
+})();
+</script>
 <h1>運賃自動計算ツール（2026改定版）</h1>
 <div class="tabbar">
   <button id="tabbtn-calc" class="tab-btn active" onclick="switchTab('calc')">🚚 運賃計算</button>
   <button id="tabbtn-naito" class="tab-btn" onclick="switchTab('naito')">📋 内藤運輸 単価表</button>
 </div>
 <div id="tab-calc">
-<p class="subnote" style="text-align:center;color:#5C4A33;font-size:0.85em;margin:-12px 0 14px;">送料＝実費×1.25（税抜）を100円切上→×1.1（税込・10円単位）｜全チャネル統一（自社EC・ヤフー・楽天・市売付売）｜運賃は10円切上</p>
+<p class="subnote cost-detail" style="text-align:center;color:#5C4A33;font-size:0.85em;margin:-12px 0 14px;">送料＝実費×1.25（税抜）を100円切上→×1.1（税込・10円単位）｜全チャネル統一（自社EC・ヤフー・楽天・市売付売）｜運賃は10円切上</p>
 
 <div class="panel" style="border-radius:8px; margin-bottom:16px;">
   <div class="form-row">
@@ -201,7 +216,7 @@ body.embed #office-result:empty, body.embed #seino-result:empty { display:none; 
   </div>
   <div id="seino-result"></div>
   <div id="bundle-ref" style="margin-top:12px;padding:10px 14px;background:#f8f8f8;border-radius:6px;font-size:13px;color:#666;">
-    <div style="font-weight:bold;margin-bottom:4px;color:#555;">1束あたり送料の目安（実費×1.25×税）</div>
+    <div style="font-weight:bold;margin-bottom:4px;color:#555;">1束あたり送料の目安（税込）</div>
     <div id="bundle-ref-table"></div>
   </div>
 </div>
@@ -660,10 +675,10 @@ function calcSeino() {
         <h3>佐川急便 ${channelLabel} <span class="info-badge">1m・20枚入(160サイズ)×${kuchi}口</span></h3>
         <table class="result-table">
           <tr class="sub"><th>数量 / 口数</th><td>${taba}束（${mai}枚）＝ ${kuchi}口　<span class="note">※40枚=1口</span></td></tr>
-          <tr class="sub"><th>佐川実費（${cost.toLocaleString()}円×${kuchi}口）</th><td>${sagawaFee.toLocaleString()}円</td></tr>
-          <tr><th>ダンボール代（160×${2*kuchi}枚）</th><td>${box1m.toLocaleString()}円</td></tr>
-          <tr class="sub"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
-          <tr><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
+          <tr class="sub cost-detail"><th>佐川実費（${cost.toLocaleString()}円×${kuchi}口）</th><td>${sagawaFee.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>ダンボール代（160×${2*kuchi}枚）</th><td>${box1m.toLocaleString()}円</td></tr>
+          <tr class="sub cost-detail"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
           <tr class="sub"><th>送料（税抜）</th><td>${zeinuki.toLocaleString()}円</td></tr>
           <tr class="total"><th>合計${isEC?'（税込）':'（税抜）'}</th><td>${total.toLocaleString()}円</td></tr>
           <tr class="sub"><th>1束あたり</th><td>${perTaba.toLocaleString()}円</td></tr>
@@ -706,19 +721,19 @@ function calcSeino() {
       const perBdl = Math.round(total / totalQty);
 
       let rows = '';
-      rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【1m 佐川急便（160サイズ・実費）】</th><td></td></tr>`;
-      rows += `<tr><th>送料（${sagawaCost.toLocaleString()}円×${sagawa1mKuchi}口）</th><td>${sagawa1mFee.toLocaleString()}円　<span class="note">${q1m}束=${sagawa1mKuchi}口</span></td></tr>`;
-      rows += `<tr><th>ダンボール代（160×${2*sagawa1mKuchi}枚）</th><td>${sagawa1mBox.toLocaleString()}円</td></tr>`;
+      rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【1m 佐川急便（160サイズ）】</th><td></td></tr>`;
+      rows += `<tr class="cost-detail"><th>送料（${sagawaCost.toLocaleString()}円×${sagawa1mKuchi}口）</th><td>${sagawa1mFee.toLocaleString()}円　<span class="note">${q1m}束=${sagawa1mKuchi}口</span></td></tr>`;
+      rows += `<tr class="cost-detail"><th>ダンボール代（160×${2*sagawa1mKuchi}枚）</th><td>${sagawa1mBox.toLocaleString()}円</td></tr>`;
       if (qty2plus > 0) {
-        rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【2m以上 西濃運輸（実費）】</th><td></td></tr>`;
+        rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【2m以上 西濃運輸】</th><td></td></tr>`;
         rows += `<tr class="sub"><th>重量帯</th><td>${seinoTier}（実重量 ${weight2plus}kg）</td></tr>`;
-        rows += `<tr><th>運賃</th><td>${seinoFare.toLocaleString()}円</td></tr>`;
+        rows += `<tr class="cost-detail"><th>運賃</th><td>${seinoFare.toLocaleString()}円</td></tr>`;
         const boxDet2 = [];
         for (let len = 2; len <= 4; len++) {
           const q = parseInt(document.getElementById(`mix-q${len}`).value) || 0;
           if (q > 0) boxDet2.push(`160×${(DANBALL[len].box/160)*q}枚`);
         }
-        rows += `<tr><th>ダンボール代（${boxDet2.join(' + ')}）</th><td>${box2plus.toLocaleString()}円</td></tr>`;
+        rows += `<tr class="cost-detail"><th>ダンボール代（${boxDet2.join(' + ')}）</th><td>${box2plus.toLocaleString()}円</td></tr>`;
       }
 
       const html = `
@@ -727,8 +742,8 @@ function calcSeino() {
           <table class="result-table">
             ${rows}
             ${isGenba && genba>0 ? `<tr><th>現場渡し（西濃${weight2plus}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-            <tr class="sub"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
-            <tr><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
+            <tr class="sub cost-detail"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
+            <tr class="cost-detail"><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
             <tr class="sub"><th>送料（税抜）</th><td>${zeinuki.toLocaleString()}円</td></tr>
           <tr class="total"><th>合計${isEC?'（税込）':'（税抜）'}</th><td>${total.toLocaleString()}円</td></tr>
             <tr class="sub"><th>1束あたり</th><td>${perBdl.toLocaleString()}円</td></tr>
@@ -767,7 +782,7 @@ function calcSeino() {
       totalBoxSum += sbox;
       totalShipWeight += sw;
       shipments.push({ qty: sq, weight: sw, tier: SEINO_WEIGHTS[sTierIdx], fare: sFare, box: sbox });
-      shipRows += `<tr><th>便${i+1}: ${sq}束（${sw}kg → ${SEINO_WEIGHTS[sTierIdx]}kg帯）</th><td>運賃 ${sFare.toLocaleString()}円 + ダンボール ${sbox.toLocaleString()}円</td></tr>`;
+      shipRows += `<tr class="cost-detail"><th>便${i+1}: ${sq}束（${sw}kg → ${SEINO_WEIGHTS[sTierIdx]}kg帯）</th><td>運賃 ${sFare.toLocaleString()}円 + ダンボール ${sbox.toLocaleString()}円</td></tr>`;
     }
 
     const genba = isGenba ? totalShipWeight * GENBA_RATE : 0;
@@ -784,11 +799,11 @@ function calcSeino() {
         <table class="result-table">
           <tr class="sub"><th>距離帯</th><td>${distance}km（${pref}）</td></tr>
           ${shipRows}
-          <tr><th>運賃合計（実費）</th><td>${totalFareSum.toLocaleString()}円</td></tr>
-          <tr><th>ダンボール代合計</th><td>${totalBoxSum.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>運賃合計（実費）</th><td>${totalFareSum.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>ダンボール代合計</th><td>${totalBoxSum.toLocaleString()}円</td></tr>
           ${isGenba ? `<tr><th>現場渡し（${totalShipWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-          <tr class="sub"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
-          <tr><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
+          <tr class="sub cost-detail"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
           <tr class="sub"><th>送料（税抜）</th><td>${zeinuki.toLocaleString()}円</td></tr>
           <tr class="total"><th>合計${isEC?'（税込）':'（税抜）'}</th><td>${total.toLocaleString()}円</td></tr>
           <tr class="sub"><th>1束あたり</th><td>${perBundle.toLocaleString()}円</td></tr>
@@ -838,11 +853,11 @@ function calcSeino() {
       <table class="result-table">
         <tr class="sub"><th>距離帯</th><td>${distance}km（${pref}）</td></tr>
         <tr class="sub"><th>適用重量帯</th><td>${tierWeight}kg（実重量 ${totalWeight}kg）</td></tr>
-        <tr><th>運賃（実費）</th><td>${fare.toLocaleString()}円</td></tr>
-        <tr><th>ダンボール代（${boxDetail.join(' + ')}）</th><td>${boxCost.toLocaleString()}円</td></tr>
+        <tr class="cost-detail"><th>運賃（実費）</th><td>${fare.toLocaleString()}円</td></tr>
+        <tr class="cost-detail"><th>ダンボール代（${boxDetail.join(' + ')}）</th><td>${boxCost.toLocaleString()}円</td></tr>
         ${isGenba ? `<tr><th>現場渡し（${totalWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-        <tr class="sub"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
-        <tr><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
+        <tr class="sub cost-detail"><th>実費小計（税抜）</th><td>${baseAll.toLocaleString()}円</td></tr>
+        <tr class="cost-detail"><th>${multLabel}</th><td>${isEC?'×1.25→税抜100円切上→×1.1':'×1.25'}</td></tr>
         <tr class="sub"><th>送料（税抜）</th><td>${zeinuki.toLocaleString()}円</td></tr>
           <tr class="total"><th>合計${isEC?'（税込）':'（税抜）'}</th><td>${total.toLocaleString()}円</td></tr>
         <tr class="sub"><th>1束あたり</th><td>${perBundle.toLocaleString()}円</td></tr>
