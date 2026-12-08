@@ -99,6 +99,7 @@ h1 { text-align: center; margin-bottom: 20px; font-size: 1.4em; }
    社内の人＝送料ツールの社内ログイン済み、または一度 ?staff=1 で開いた端末。
    それ以外（お客様が直接開いた場合など）は送料の金額だけを表示する。計算結果は変わらない。 */
 body:not(.staff) .cost-detail { display:none !important; }
+body:not(.staff) .mix-row > :nth-child(5) { visibility:hidden; }
 /* ===== embedモード（order-desk等にiframe埋め込み・結果だけ表示）===== */
 body.embed .tabbar { display:none !important; }
 body.embed { margin:0; padding:6px; background:transparent; }

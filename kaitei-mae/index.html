@@ -72,9 +72,24 @@ h1 { text-align: center; margin-bottom: 20px; font-size: 1.4em; }
   .form-row { flex-direction: column; }
   .form-group select, .form-group input { min-width: 100%; }
 }
+/* ===== 原価の内訳（運賃・段ボール代・楽天手数料など）は社内の人だけに表示 =====
+   社内の人＝社内ログイン済み、または一度 ?staff=1 で開いた端末。金額と計算は変わらない。 */
+body:not(.staff) .cost-detail { display:none !important; }
+body:not(.staff) .mix-row > :nth-child(5) { visibility:hidden; }
 </style>
 </head>
 <body>
+<script>
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get('staff')==='1') localStorage.setItem('fare_staff','1');
+    if(q.get('staff')==='0') localStorage.removeItem('fare_staff');
+    var staff=localStorage.getItem('fare_staff')==='1'||!!localStorage.getItem('hayazai_sso_cred');
+    if(staff) document.body.classList.add('staff');
+  }catch(e){}
+})();
+</script>
 <div style="background:#c0392b;color:#fff;padding:12px 16px;border-radius:8px;margin-bottom:16px;font-weight:bold;line-height:1.6;">
   これは改定前の旧運賃で計算する保管用の旧版です。見積・送料案内には使えません。<br>
   最新の運賃は <a href="../" style="color:#fff;text-decoration:underline;">運賃自動計算ツール（最新版）</a> を使ってください。
@@ -559,12 +574,12 @@ function calcSeino() {
       <div class="result-box">
         <h3>佐川急便 ${channelLabel} <span class="info-badge">1m・都道府県別</span></h3>
         <table class="result-table">
-          <tr class="sub"><th>1束（20枚）あたり送料</th><td>${rate.toLocaleString()}円 × ${qty}束</td></tr>
-          <tr><th>送料</th><td>${sagawaFee.toLocaleString()}円</td></tr>
-          <tr><th>ダンボール代（${DANBALL[1].box}×${qty}）</th><td>${boxCost.toLocaleString()}円</td></tr>
+          <tr class="sub cost-detail"><th>1束（20枚）あたり送料</th><td>${rate.toLocaleString()}円 × ${qty}束</td></tr>
+          <tr class="cost-detail"><th>送料</th><td>${sagawaFee.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>ダンボール代（${DANBALL[1].box}×${qty}）</th><td>${boxCost.toLocaleString()}円</td></tr>
           ${isTaxIncl ? `<tr><th>消費税（10%）</th><td>${tax.toLocaleString()}円</td></tr>` : ''}
           ${isGenba ? `<tr><th>現場渡し（${totalWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-          ${isRakuten ? `<tr><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
+          ${isRakuten ? `<tr class="cost-detail"><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
           <tr class="total"><th>合計</th><td>${total.toLocaleString()}円</td></tr>
           <tr class="sub"><th>1束あたり</th><td>${perBdl.toLocaleString()}円</td></tr>
         </table>
@@ -605,18 +620,18 @@ function calcSeino() {
 
       let rows = '';
       rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【1m 佐川急便】</th><td></td></tr>`;
-      rows += `<tr><th>送料（${sagawaRate.toLocaleString()}円×${q1m}束）</th><td>${sagawa1mFee.toLocaleString()}円</td></tr>`;
-      rows += `<tr><th>ダンボール代（${DANBALL[1].box}×${q1m}）</th><td>${sagawa1mBox.toLocaleString()}円</td></tr>`;
+      rows += `<tr class="cost-detail"><th>送料（${sagawaRate.toLocaleString()}円×${q1m}束）</th><td>${sagawa1mFee.toLocaleString()}円</td></tr>`;
+      rows += `<tr class="cost-detail"><th>ダンボール代（${DANBALL[1].box}×${q1m}）</th><td>${sagawa1mBox.toLocaleString()}円</td></tr>`;
       if (qty2plus > 0) {
         rows += `<tr class="sub" style="border-top:2px solid #ddd;"><th>【2m以上 西濃運輸】</th><td></td></tr>`;
         rows += `<tr class="sub"><th>重量帯</th><td>${seinoTier}（実重量 ${weight2plus}kg）</td></tr>`;
-        rows += `<tr><th>運賃</th><td>${seinoFare.toLocaleString()}円</td></tr>`;
+        rows += `<tr class="cost-detail"><th>運賃</th><td>${seinoFare.toLocaleString()}円</td></tr>`;
         const boxDet2 = [];
         for (let len = 2; len <= 4; len++) {
           const q = parseInt(document.getElementById(`mix-q${len}`).value) || 0;
           if (q > 0) boxDet2.push(`${DANBALL[len].box}×${q}`);
         }
-        rows += `<tr><th>ダンボール代（${boxDet2.join(' + ')}）</th><td>${box2plus.toLocaleString()}円</td></tr>`;
+        rows += `<tr class="cost-detail"><th>ダンボール代（${boxDet2.join(' + ')}）</th><td>${box2plus.toLocaleString()}円</td></tr>`;
       }
 
       const html = `
@@ -626,7 +641,7 @@ function calcSeino() {
             ${rows}
             ${isTaxIncl ? `<tr><th>消費税（10%）</th><td>${tax.toLocaleString()}円</td></tr>` : ''}
             ${isGenba ? `<tr><th>現場渡し（${totalWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-            ${isRakuten ? `<tr><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
+            ${isRakuten ? `<tr class="cost-detail"><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
             <tr class="total"><th>合計</th><td>${total.toLocaleString()}円</td></tr>
             <tr class="sub"><th>1束あたり</th><td>${perBdl.toLocaleString()}円</td></tr>
           </table>
@@ -664,7 +679,7 @@ function calcSeino() {
       totalBoxSum += sbox;
       totalShipWeight += sw;
       shipments.push({ qty: sq, weight: sw, tier: SEINO_WEIGHTS[sTierIdx], fare: sFare, box: sbox });
-      shipRows += `<tr><th>便${i+1}: ${sq}束（${sw}kg → ${SEINO_WEIGHTS[sTierIdx]}kg帯）</th><td>運賃 ${sFare.toLocaleString()}円 + ダンボール ${sbox.toLocaleString()}円</td></tr>`;
+      shipRows += `<tr class="cost-detail"><th>便${i+1}: ${sq}束（${sw}kg → ${SEINO_WEIGHTS[sTierIdx]}kg帯）</th><td>運賃 ${sFare.toLocaleString()}円 + ダンボール ${sbox.toLocaleString()}円</td></tr>`;
     }
 
     const subtotal = totalFareSum + totalBoxSum;
@@ -684,11 +699,11 @@ function calcSeino() {
         <table class="result-table">
           <tr class="sub"><th>距離帯</th><td>${distance}km（${pref}）</td></tr>
           ${shipRows}
-          <tr><th>運賃合計</th><td>${totalFareSum.toLocaleString()}円</td></tr>
-          <tr><th>ダンボール代合計</th><td>${totalBoxSum.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>運賃合計</th><td>${totalFareSum.toLocaleString()}円</td></tr>
+          <tr class="cost-detail"><th>ダンボール代合計</th><td>${totalBoxSum.toLocaleString()}円</td></tr>
           ${isTaxIncl ? `<tr><th>消費税（10%）</th><td>${tax.toLocaleString()}円</td></tr>` : ''}
           ${isGenba ? `<tr><th>現場渡し（${totalShipWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-          ${isRakuten ? `<tr><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
+          ${isRakuten ? `<tr class="cost-detail"><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
           <tr class="total"><th>合計</th><td>${total.toLocaleString()}円</td></tr>
           <tr class="sub"><th>1束あたり</th><td>${perBundle.toLocaleString()}円</td></tr>
         </table>
@@ -741,11 +756,11 @@ function calcSeino() {
       <table class="result-table">
         <tr class="sub"><th>距離帯</th><td>${distance}km（${pref}）</td></tr>
         <tr class="sub"><th>適用重量帯</th><td>${tierWeight}kg（実重量 ${totalWeight}kg）</td></tr>
-        <tr><th>運賃</th><td>${fare.toLocaleString()}円</td></tr>
-        <tr><th>ダンボール代（${boxDetail.join(' + ')}）</th><td>${boxCost.toLocaleString()}円</td></tr>
+        <tr class="cost-detail"><th>運賃</th><td>${fare.toLocaleString()}円</td></tr>
+        <tr class="cost-detail"><th>ダンボール代（${boxDetail.join(' + ')}）</th><td>${boxCost.toLocaleString()}円</td></tr>
         ${isTaxIncl ? `<tr><th>消費税（10%）</th><td>${tax.toLocaleString()}円</td></tr>` : ''}
         ${isGenba ? `<tr><th>現場渡し（${totalWeight}kg×25円）</th><td>${genba.toLocaleString()}円</td></tr>` : ''}
-        ${isRakuten ? `<tr><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
+        ${isRakuten ? `<tr class="cost-detail"><th>楽天手数料（15%）</th><td>×1.15</td></tr>` : ''}
         <tr class="total"><th>合計</th><td>${total.toLocaleString()}円</td></tr>
         <tr class="sub"><th>1束あたり</th><td>${perBundle.toLocaleString()}円</td></tr>
       </table>
